@@ -1,0 +1,2278 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Nome da sua lanchonete — Cardápio Digital, Combos & Admin</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fontes Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              dark: '#050505',
+              card: '#0f0f11',
+              elevated: '#17171b',
+              border: '#27272a',
+              amber: '#f59e0b',
+              orange: '#ea580c',
+              cream: '#f4f4f5',
+              muted: '#a1a1aa'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.22s ease-out forwards;
+    }
+    #auth-overlay {
+      background-color: #050505;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #auth-overlay.auth-exit {
+      opacity: 0;
+      transform: scale(1.02);
+      pointer-events: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Campo Honeypot invisível para bots */
+    .hp-field {
+      position: absolute;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-brand-dark text-brand-cream font-sans antialiased selection:bg-brand-amber selection:text-brand-dark overflow-x-hidden">
+
+  <!-- =====================================================================
+       TOAST NOTIFICATION CONTAINER
+       ===================================================================== -->
+  <div id="toast-container" class="fixed top-20 right-4 z-[200] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- =====================================================================
+       1. TELA DE LOGIN INICIAL EM TELA CHEIA (#050505)
+       ===================================================================== -->
+  <div
+    id="auth-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="auth-heading"
+    class="fixed inset-0 z-[150] flex items-center justify-center p-4 overflow-y-auto"
+  >
+    <div class="w-full max-w-md bg-brand-card border border-brand-amber/30 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden my-auto">
+      <div class="absolute -top-24 -right-24 w-56 h-56 rounded-full bg-brand-orange/15 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-48 h-48 rounded-full bg-brand-amber/10 blur-3xl pointer-events-none"></div>
+
+      <div class="relative space-y-5">
+        <!-- Marca -->
+        <div class="text-center space-y-2">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-amber to-brand-orange flex items-center justify-center text-brand-dark shadow-lg shadow-brand-orange/25 mx-auto">
+            <i data-lucide="flame" class="w-6 h-6 fill-brand-dark"></i>
+          </div>
+          <div>
+            <h1 id="auth-heading" class="font-display text-2xl font-extrabold text-white tracking-tight">
+              Nome da sua <span class="text-brand-amber">lanchonete</span>
+            </h1>
+            <p class="text-xs text-brand-muted mt-0.5">Acesse sua conta para pedir no cardápio digital</p>
+          </div>
+        </div>
+
+        <!-- Abas Entrar / Criar Conta -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-brand-dark border border-brand-border">
+          <button
+            type="button"
+            id="auth-tab-login"
+            onclick="switchAuthTab('login')"
+            class="py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark transition"
+          >
+            Entrar
+          </button>
+          <button
+            type="button"
+            id="auth-tab-register"
+            onclick="switchAuthTab('register')"
+            class="py-2.5 rounded-xl text-xs sm:text-sm font-bold text-brand-muted hover:text-white transition"
+          >
+            Criar Conta
+          </button>
+        </div>
+
+        <!-- Banner de bloqueio por força bruta -->
+        <div id="auth-lockout-banner" class="hidden p-3 rounded-xl bg-rose-950/80 border border-rose-500/50 text-xs text-rose-200 text-center font-semibold"></div>
+
+        <!-- Formulário: Entrar -->
+        <form id="auth-login-form" onsubmit="handleUserLogin(event)" class="space-y-3.5">
+          <!-- Honeypot -->
+          <div class="hp-field" aria-hidden="true">
+            <label for="login-website">Website</label>
+            <input type="text" id="login-website" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div>
+            <label for="login-email" class="block text-xs font-semibold text-brand-cream/90 mb-1">E-mail</label>
+            <input
+              type="email"
+              id="login-email"
+              required
+              maxlength="80"
+              autocomplete="email"
+              placeholder="seu@email.com.br"
+              class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none transition"
+            />
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-semibold text-brand-cream/90 mb-1">Senha</label>
+            <input
+              type="password"
+              id="login-password"
+              required
+              maxlength="64"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none transition"
+            />
+          </div>
+
+          <button
+            type="submit"
+            id="auth-login-submit"
+            class="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-sm shadow-lg shadow-brand-orange/20 transition active:scale-[0.99]"
+          >
+            Entrar na Loja
+          </button>
+        </form>
+
+        <!-- Formulário: Criar Conta -->
+        <form id="auth-register-form" onsubmit="handleUserRegister(event)" class="hidden space-y-3.5">
+          <div class="hp-field" aria-hidden="true">
+            <label for="reg-website">Website</label>
+            <input type="text" id="reg-website" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div>
+            <label for="reg-name" class="block text-xs font-semibold text-brand-cream/90 mb-1">Nome completo</label>
+            <input
+              type="text"
+              id="reg-name"
+              required
+              maxlength="60"
+              autocomplete="name"
+              placeholder="Ex: Ana Paula Silva"
+              class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none transition"
+            />
+          </div>
+          <div>
+            <label for="reg-email" class="block text-xs font-semibold text-brand-cream/90 mb-1">E-mail</label>
+            <input
+              type="email"
+              id="reg-email"
+              required
+              maxlength="80"
+              autocomplete="email"
+              placeholder="voce@email.com.br"
+              class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none transition"
+            />
+          </div>
+          <div>
+            <label for="reg-password" class="block text-xs font-semibold text-brand-cream/90 mb-1">Senha forte (mín. 8 caracteres)</label>
+            <input
+              type="password"
+              id="reg-password"
+              required
+              minlength="8"
+              maxlength="64"
+              autocomplete="new-password"
+              placeholder="Letras, números e símbolo"
+              class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none transition"
+            />
+            <span class="text-[10px] text-brand-muted mt-1 block">Salva apenas como hash SHA-256 via Web Crypto API.</span>
+          </div>
+          <button
+            type="submit"
+            class="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-sm shadow-lg shadow-brand-orange/20 transition active:scale-[0.99]"
+          >
+            Criar Conta e Entrar
+          </button>
+        </form>
+
+        <!-- Botão Convidado -->
+        <div class="pt-3 border-t border-brand-border space-y-2.5">
+          <button
+            type="button"
+            onclick="continueAsGuest()"
+            class="w-full py-2.5 rounded-xl bg-brand-dark hover:bg-brand-elevated border border-brand-border text-brand-cream font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2"
+          >
+            <i data-lucide="user-check" class="w-4 h-4 text-brand-amber"></i>
+            Continuar como convidado
+          </button>
+          <p class="text-[10px] text-center text-emerald-400/90 flex items-center justify-center gap-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            SHA-256 • Anti-Força Bruta (30s / 5 falhas) • Anti-XSS
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       2. CABEÇALHO FIXO & NAVEGAÇÃO
+       ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-brand-dark/90 backdrop-blur-md border-b border-brand-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Logo -->
+      <a href="#inicio" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-amber to-brand-orange flex items-center justify-center text-brand-dark shadow-md shadow-brand-orange/20">
+          <i data-lucide="flame" class="w-5 h-5 fill-brand-dark"></i>
+        </div>
+        <span class="font-display font-extrabold text-lg text-white tracking-tight">
+          Nome da sua <span class="text-brand-amber">lanchonete</span>
+        </span>
+      </a>
+
+      <!-- Links Desktop -->
+      <nav class="hidden lg:flex items-center gap-1 text-sm font-medium">
+        <a href="#inicio" class="px-3 py-2 rounded-xl text-brand-muted hover:text-white hover:bg-brand-card transition">Início</a>
+        <a href="#cardapio" class="px-3 py-2 rounded-xl text-brand-muted hover:text-white hover:bg-brand-card transition">Cardápio</a>
+        <a href="#promocoes" class="px-3 py-2 rounded-xl text-brand-amber hover:text-amber-300 hover:bg-brand-card transition flex items-center gap-1.5">
+          <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+          Promoções & Combos
+        </a>
+        <a href="#avaliacoes" class="px-3 py-2 rounded-xl text-brand-muted hover:text-white hover:bg-brand-card transition">Avaliações</a>
+        <a href="#consultar-pedido" class="px-3 py-2 rounded-xl text-brand-muted hover:text-white hover:bg-brand-card transition">Consultar Pedido</a>
+      </nav>
+
+      <!-- Ações direita -->
+      <div class="flex items-center gap-2">
+        <!-- Botão Painel Admin (exibido quando logado como admin) -->
+        <button
+          type="button"
+          id="header-admin-btn"
+          onclick="openAdminPanel()"
+          class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/40 text-orange-300 text-xs font-bold transition"
+        >
+          <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Painel Admin</span>
+        </button>
+
+        <!-- Pill do usuário logado -->
+        <div class="hidden sm:inline-flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-xl bg-brand-card border border-brand-border text-xs">
+          <i data-lucide="user" class="w-3.5 h-3.5 text-brand-amber shrink-0"></i>
+          <span id="header-user-name" class="font-semibold text-white max-w-[110px] truncate">Convidado</span>
+          <button
+            type="button"
+            onclick="logoutUser()"
+            class="px-2 py-1 rounded-lg bg-brand-dark hover:bg-rose-950/70 border border-brand-border hover:border-rose-500/40 text-brand-muted hover:text-rose-300 font-semibold text-[11px] transition"
+            title="Sair da conta"
+          >
+            Sair
+          </button>
+        </div>
+
+        <!-- Botão Carrinho -->
+        <button
+          type="button"
+          onclick="toggleCartDrawer(true)"
+          class="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-bold text-xs sm:text-sm shadow-lg shadow-brand-orange/20 transition active:scale-95"
+        >
+          <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Carrinho</span>
+          <span id="cart-count-badge" class="min-w-[20px] h-5 px-1.5 rounded-full bg-brand-dark text-brand-amber text-[11px] font-extrabold flex items-center justify-center">0</span>
+        </button>
+
+        <!-- Menu Mobile -->
+        <button
+          type="button"
+          onclick="toggleMobileMenu()"
+          class="lg:hidden p-2 rounded-xl bg-brand-card border border-brand-border text-brand-cream hover:text-white transition"
+          aria-label="Abrir menu"
+        >
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Drawer Mobile -->
+    <div id="mobile-menu" class="lg:hidden hidden bg-brand-card border-b border-brand-border px-4 py-3 space-y-1.5 text-sm font-medium">
+      <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-brand-dark border border-brand-border mb-2">
+        <span class="text-xs text-brand-muted">Conta: <strong id="mobile-user-name" class="text-white">Convidado</strong></span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="mobile-admin-btn" onclick="toggleMobileMenu(); openAdminPanel();" class="hidden text-xs font-bold text-orange-400">Admin</button>
+          <button type="button" onclick="toggleMobileMenu(); logoutUser();" class="text-xs font-bold text-rose-400">Sair</button>
+        </div>
+      </div>
+      <a href="#inicio" onclick="toggleMobileMenu()" class="block py-2 px-3 rounded-xl hover:bg-brand-dark text-brand-cream">Início</a>
+      <a href="#cardapio" onclick="toggleMobileMenu()" class="block py-2 px-3 rounded-xl hover:bg-brand-dark text-brand-cream">Cardápio Completo</a>
+      <a href="#promocoes" onclick="toggleMobileMenu()" class="block py-2 px-3 rounded-xl hover:bg-brand-dark text-brand-amber font-semibold">Promoções & Combos</a>
+      <a href="#avaliacoes" onclick="toggleMobileMenu()" class="block py-2 px-3 rounded-xl hover:bg-brand-dark text-brand-cream">Avaliações</a>
+      <a href="#consultar-pedido" onclick="toggleMobileMenu()" class="block py-2 px-3 rounded-xl hover:bg-brand-dark text-brand-cream">Consultar Pedido</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- =====================================================================
+         HERO TIPOGRÁFICO (SEM FOTOS REAIS DE HAMBÚRGUER)
+         ===================================================================== -->
+    <section id="inicio" class="relative py-14 sm:py-20 lg:py-24 overflow-hidden border-b border-brand-border/60">
+      <div class="absolute top-0 left-1/4 w-96 h-96 rounded-full bg-brand-amber/10 blur-[120px] pointer-events-none"></div>
+      <div class="absolute bottom-0 right-1/4 w-96 h-96 rounded-full bg-brand-orange/10 blur-[120px] pointer-events-none"></div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-10 items-center relative">
+        <div class="lg:col-span-7 space-y-6">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-card border border-brand-amber/30 text-brand-amber text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Aberto agora • Entrega em 30–45 min
+          </div>
+          <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.08] tracking-tight">
+            Artesanal na brasa, <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-amber to-brand-orange">sabor que marca</span>
+          </h1>
+          <p class="text-brand-muted text-base sm:text-lg max-w-xl leading-relaxed">
+            Blends bovinos selecionados, pão brioche selado na manteiga e molhos feitos na casa diariamente. Peça agora com segurança e acompanhamento por Token.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <a href="#cardapio" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-sm shadow-lg shadow-brand-orange/25 transition active:scale-[0.98]">
+              <i data-lucide="utensils" class="w-4 h-4"></i>
+              Ver Cardápio Completo
+            </a>
+            <a href="#promocoes" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-card hover:bg-brand-elevated border border-brand-border hover:border-brand-amber/50 text-white font-bold text-sm transition">
+              <i data-lucide="tag" class="w-4 h-4 text-brand-amber"></i>
+              Ver Promoções & Combos
+            </a>
+          </div>
+          <div class="flex flex-wrap items-center gap-6 pt-3 text-xs text-brand-muted">
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="star" class="w-4 h-4 text-brand-amber fill-brand-amber"></i> <strong id="hero-avg-rating" class="text-white">4.9</strong> de avaliação</span>
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i> Pedido com Token anti-IDOR</span>
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="clock" class="w-4 h-4 text-brand-amber"></i> Ter a Dom • 18h às 23h30</span>
+          </div>
+        </div>
+
+        <!-- Card tipográfico de destaque (sem fotos) -->
+        <div class="lg:col-span-5">
+          <div class="bg-brand-card border border-brand-amber/35 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+            <div class="absolute -top-14 -right-14 w-44 h-44 rounded-full bg-gradient-to-br from-brand-amber/20 to-brand-orange/20 blur-2xl pointer-events-none"></div>
+            <div class="relative space-y-5">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-brand-amber/15 border border-brand-amber/30 text-brand-amber text-[11px] font-extrabold uppercase tracking-wider">
+                  Carro-Chefe da Casa
+                </span>
+                <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1">
+                  <i data-lucide="flame" class="w-3.5 h-3.5"></i> Mais Pedido
+                </span>
+              </div>
+
+              <div>
+                <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+                  Brava Duplo Bacon Smash
+                </h2>
+                <p class="text-sm text-brand-muted mt-2 leading-relaxed">
+                  Dois blends smash 110g prensados na chapa quente, cheddar duplo derretido, bacon crocante artesanal, cebola roxa caramelizada e molho Brava no pão brioche.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 py-3 border-y border-brand-border text-center">
+                <div>
+                  <span class="block text-base font-extrabold text-white">220g</span>
+                  <span class="text-[10px] text-brand-muted uppercase tracking-wider">Blend Angus</span>
+                </div>
+                <div class="border-x border-brand-border">
+                  <span class="block text-base font-extrabold text-brand-amber">2x</span>
+                  <span class="text-[10px] text-brand-muted uppercase tracking-wider">Cheddar</span>
+                </div>
+                <div>
+                  <span class="block text-base font-extrabold text-orange-400">100%</span>
+                  <span class="text-[10px] text-brand-muted uppercase tracking-wider">Artesanal</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <span class="block text-xs text-brand-muted">A partir de</span>
+                  <span class="font-display text-3xl font-extrabold text-white">R$ 36,90</span>
+                </div>
+                <button
+                  type="button"
+                  onclick="quickAddFeatured()"
+                  class="px-5 py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-sm shadow-lg shadow-brand-orange/20 transition active:scale-95"
+                >
+                  Pedir Agora
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         4. SEÇÃO DEDICADA: PROMOÇÕES E COMBOS
+         ===================================================================== -->
+    <section id="promocoes" class="py-16 sm:py-20 bg-brand-card/40 border-b border-brand-border/60">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-amber mb-2">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Economia Garantida
+            </span>
+            <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+              Promoções & Combos
+            </h2>
+            <p class="text-sm text-brand-muted mt-1">Ofertas especiais atualizadas em tempo real pelo painel administrativo.</p>
+          </div>
+          <span id="combos-count-pill" class="px-3.5 py-1.5 rounded-full bg-brand-card border border-brand-amber/30 text-xs font-bold text-brand-amber self-start sm:self-auto">
+            0 ofertas ativas
+          </span>
+        </div>
+
+        <div id="combos-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Renderizado dinamicamente via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         3. CARDÁPIO INTERATIVO DINÂMICO
+         ===================================================================== -->
+    <section id="cardapio" class="py-16 sm:py-20 border-b border-brand-border/60">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-amber mb-2">
+              <i data-lucide="flame" class="w-3.5 h-3.5"></i> Feito na Hora
+            </span>
+            <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+              Cardápio Digital
+            </h2>
+            <p class="text-sm text-brand-muted mt-1">Filtre por categoria, busque seu favorito e adicione direto ao carrinho.</p>
+          </div>
+
+          <!-- Busca em tempo real -->
+          <div class="relative w-full lg:w-80">
+            <i data-lucide="search" class="w-4 h-4 text-brand-muted absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="text"
+              id="menu-search"
+              oninput="handleMenuSearch(this.value)"
+              maxlength="60"
+              placeholder="Buscar lanche, ingrediente..."
+              class="w-full bg-brand-card border border-brand-border focus:border-brand-amber rounded-2xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none transition"
+            />
+          </div>
+        </div>
+
+        <!-- Filtros de Categoria -->
+        <div id="category-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-6">
+          <!-- Renderizado via JS -->
+        </div>
+
+        <!-- Grid de Produtos -->
+        <div id="menu-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         7A. CONSULTA DE PEDIDO ANTI-IDOR (TOKEN + PIN)
+         ===================================================================== -->
+    <section id="consultar-pedido" class="py-16 sm:py-20 bg-brand-card/40 border-b border-brand-border/60">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-8">
+          <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-400 mb-2">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Proteção Anti-IDOR
+          </span>
+          <h2 class="font-display text-3xl font-extrabold text-white tracking-tight">Consultar Pedido</h2>
+          <p class="text-sm text-brand-muted mt-1">Informe o <strong>Token</strong> e o <strong>PIN de 4 dígitos</strong> recebidos ao finalizar o pedido. Dados sensíveis são exibidos mascarados.</p>
+        </div>
+
+        <form onsubmit="handleOrderLookup(event)" class="bg-brand-card border border-brand-border rounded-3xl p-6 space-y-4">
+          <div class="hp-field" aria-hidden="true">
+            <label for="lookup-website">Website</label>
+            <input type="text" id="lookup-website" tabindex="-1" autocomplete="off" />
+          </div>
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label for="lookup-token" class="block text-xs font-semibold text-brand-cream/90 mb-1">Token do Pedido</label>
+              <input
+                type="text"
+                id="lookup-token"
+                required
+                maxlength="24"
+                placeholder="Ex: BRV-A1B2-C3D4"
+                class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-white placeholder-brand-muted focus:outline-none transition"
+              />
+            </div>
+            <div>
+              <label for="lookup-pin" class="block text-xs font-semibold text-brand-cream/90 mb-1">PIN (4 dígitos)</label>
+              <input
+                type="text"
+                id="lookup-pin"
+                required
+                maxlength="4"
+                pattern="\d{4}"
+                placeholder="Ex: 4829"
+                class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-brand-muted focus:outline-none transition"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            class="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-sm transition"
+          >
+            Consultar com Segurança
+          </button>
+          <div id="lookup-result" class="hidden pt-3 border-t border-brand-border"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         7B. SISTEMA COMPLETO DE AVALIAÇÕES
+         ===================================================================== -->
+    <section id="avaliacoes" class="py-16 sm:py-20">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-10">
+          <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-brand-amber mb-2">
+            <i data-lucide="message-square-heart" class="w-3.5 h-3.5"></i> Opinião de quem pede
+          </span>
+          <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Avaliações dos Clientes</h2>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-8 items-start">
+          <!-- Resumo + Gráfico de barras + Formulário -->
+          <div class="lg:col-span-5 space-y-6">
+            <!-- Nota Geral e Barras -->
+            <div class="bg-brand-card border border-brand-border rounded-3xl p-6">
+              <div class="flex items-center gap-5 mb-6">
+                <div class="text-center shrink-0">
+                  <div id="reviews-avg" class="font-display text-5xl font-extrabold text-white">4.9</div>
+                  <div id="reviews-avg-stars" class="flex items-center justify-center gap-0.5 text-brand-amber my-1"></div>
+                  <div id="reviews-total-label" class="text-xs text-brand-muted">0 avaliações</div>
+                </div>
+                <div id="reviews-bars" class="flex-1 space-y-2">
+                  <!-- Renderizado via JS -->
+                </div>
+              </div>
+
+              <!-- Filtro por estrela -->
+              <div class="flex flex-wrap gap-1.5 pt-4 border-t border-brand-border">
+                <button type="button" onclick="setReviewFilter(0)" data-star-filter="0" class="review-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-amber text-brand-dark transition">Todas</button>
+                <button type="button" onclick="setReviewFilter(5)" data-star-filter="5" class="review-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-dark text-brand-muted hover:text-white border border-brand-border transition">5 ★</button>
+                <button type="button" onclick="setReviewFilter(4)" data-star-filter="4" class="review-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-dark text-brand-muted hover:text-white border border-brand-border transition">4 ★</button>
+                <button type="button" onclick="setReviewFilter(3)" data-star-filter="3" class="review-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-dark text-brand-muted hover:text-white border border-brand-border transition">3 ★</button>
+                <button type="button" onclick="setReviewFilter(2)" data-star-filter="2" class="review-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-dark text-brand-muted hover:text-white border border-brand-border transition">2 ★</button>
+                <button type="button" onclick="setReviewFilter(1)" data-star-filter="1" class="review-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-dark text-brand-muted hover:text-white border border-brand-border transition">1 ★</button>
+              </div>
+            </div>
+
+            <!-- Formulário de nova avaliação -->
+            <form onsubmit="handleReviewSubmit(event)" class="bg-brand-card border border-brand-border rounded-3xl p-6 space-y-4">
+              <h3 class="font-display text-lg font-bold text-white">Deixar uma avaliação</h3>
+              <div class="hp-field" aria-hidden="true">
+                <label for="review-website">Website</label>
+                <input type="text" id="review-website" tabindex="-1" autocomplete="off" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-brand-cream/90 mb-2">Sua nota</label>
+                <div id="star-picker" class="flex items-center gap-1.5">
+                  <button type="button" onclick="selectReviewStar(1)" class="star-pick-btn p-1 text-brand-amber" aria-label="1 estrela"><i data-lucide="star" class="w-6 h-6 fill-brand-amber"></i></button>
+                  <button type="button" onclick="selectReviewStar(2)" class="star-pick-btn p-1 text-brand-amber" aria-label="2 estrelas"><i data-lucide="star" class="w-6 h-6 fill-brand-amber"></i></button>
+                  <button type="button" onclick="selectReviewStar(3)" class="star-pick-btn p-1 text-brand-amber" aria-label="3 estrelas"><i data-lucide="star" class="w-6 h-6 fill-brand-amber"></i></button>
+                  <button type="button" onclick="selectReviewStar(4)" class="star-pick-btn p-1 text-brand-amber" aria-label="4 estrelas"><i data-lucide="star" class="w-6 h-6 fill-brand-amber"></i></button>
+                  <button type="button" onclick="selectReviewStar(5)" class="star-pick-btn p-1 text-brand-amber" aria-label="5 estrelas"><i data-lucide="star" class="w-6 h-6 fill-brand-amber"></i></button>
+                </div>
+              </div>
+
+              <div>
+                <label for="review-name" class="block text-xs font-semibold text-brand-cream/90 mb-1">Seu nome</label>
+                <input
+                  type="text"
+                  id="review-name"
+                  required
+                  maxlength="50"
+                  placeholder="Ex: Marcos Oliveira"
+                  class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none transition"
+                />
+              </div>
+              <div>
+                <label for="review-comment" class="block text-xs font-semibold text-brand-cream/90 mb-1">Comentário</label>
+                <textarea
+                  id="review-comment"
+                  required
+                  rows="3"
+                  maxlength="400"
+                  placeholder="Conte o que achou do lanche e da entrega..."
+                  class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none transition resize-none"
+                ></textarea>
+              </div>
+              <button
+                type="submit"
+                class="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-sm transition"
+              >
+                Publicar Avaliação
+              </button>
+            </form>
+          </div>
+
+          <!-- Lista de comentários -->
+          <div id="reviews-list" class="lg:col-span-7 space-y-4">
+            <!-- Renderizado via JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       RODAPÉ
+       ===================================================================== -->
+  <footer class="bg-brand-card border-t border-brand-border py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-brand-muted">
+      <div class="flex items-center gap-2">
+        <span class="font-display font-extrabold text-sm text-white">Nome da sua <span class="text-brand-amber">lanchonete</span></span>
+        <span>• © 2026 Todos os direitos reservados</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <a
+          href="https://wa.me/5519994932181"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-semibold transition"
+        >
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          WhatsApp: (19) 99493-2181
+        </a>
+        <span class="inline-flex items-center gap-1.5 text-emerald-400">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          Protegido contra XSS, IDOR & Força Bruta
+        </span>
+        <button type="button" onclick="openAdminPanel()" class="text-brand-muted hover:text-brand-amber font-semibold transition flex items-center gap-1">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          Painel Admin (#/admin)
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       6. CARRINHO LATERAL (DRAWER) & CHECKOUT WHATSAPP
+       ===================================================================== -->
+  <div id="cart-backdrop" onclick="toggleCartDrawer(false)" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm"></div>
+  <aside
+    id="cart-drawer"
+    aria-label="Carrinho de compras"
+    class="fixed top-0 right-0 z-[60] h-full w-full max-w-md bg-brand-card border-l border-brand-border shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col"
+  >
+    <div class="p-5 border-b border-brand-border flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i data-lucide="shopping-bag" class="w-5 h-5 text-brand-amber"></i>
+        <h2 class="font-display text-lg font-extrabold text-white">Seu Carrinho</h2>
+      </div>
+      <button type="button" onclick="toggleCartDrawer(false)" class="p-2 rounded-xl hover:bg-brand-elevated text-brand-muted hover:text-white transition" aria-label="Fechar carrinho">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <!-- Lista de itens -->
+      <div id="cart-items-container" class="space-y-3"></div>
+
+      <!-- Resumo e Checkout -->
+      <form id="checkout-form" onsubmit="handleCheckoutSubmit(event)" class="hidden space-y-4 pt-4 border-t border-brand-border">
+        <div class="hp-field" aria-hidden="true">
+          <label for="order-website">Website</label>
+          <input type="text" id="order-website" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <!-- Tipo de recebimento -->
+        <div class="grid grid-cols-2 gap-2">
+          <label class="cursor-pointer">
+            <input type="radio" name="deliveryType" value="entrega" checked onchange="updateCartUI()" class="peer sr-only" />
+            <div class="p-3 rounded-xl bg-brand-dark border border-brand-border peer-checked:border-brand-amber peer-checked:bg-brand-amber/10 text-center transition">
+              <span class="block text-xs font-bold text-white">Entrega</span>
+              <span class="block text-[11px] text-brand-amber">+ R$ 6,00</span>
+            </div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="deliveryType" value="retirada" onchange="updateCartUI()" class="peer sr-only" />
+            <div class="p-3 rounded-xl bg-brand-dark border border-brand-border peer-checked:border-brand-amber peer-checked:bg-brand-amber/10 text-center transition">
+              <span class="block text-xs font-bold text-white">Retirada</span>
+              <span class="block text-[11px] text-emerald-400">Grátis</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- Totais -->
+        <div class="p-3.5 rounded-2xl bg-brand-dark border border-brand-border space-y-1.5 text-sm">
+          <div class="flex justify-between text-brand-muted"><span>Subtotal</span><span id="cart-subtotal">R$ 0,00</span></div>
+          <div class="flex justify-between text-brand-muted"><span>Taxa</span><span id="cart-fee">R$ 6,00</span></div>
+          <div class="flex justify-between text-white font-extrabold text-base pt-1.5 border-t border-brand-border">
+            <span>Total</span><span id="cart-total" class="text-brand-amber">R$ 0,00</span>
+          </div>
+        </div>
+
+        <!-- Dados do Cliente -->
+        <div class="space-y-3">
+          <div>
+            <label for="order-name" class="block text-xs font-semibold text-brand-cream/90 mb-1">Seu nome</label>
+            <input type="text" id="order-name" required maxlength="60" placeholder="Nome completo" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none" />
+          </div>
+          <div>
+            <label for="order-phone" class="block text-xs font-semibold text-brand-cream/90 mb-1">WhatsApp / Telefone</label>
+            <input type="tel" id="order-phone" required maxlength="15" oninput="maskPhoneInput(this)" placeholder="(11) 99999-9999" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none" />
+          </div>
+          <div id="order-address-group">
+            <label for="order-address" class="block text-xs font-semibold text-brand-cream/90 mb-1">Endereço completo</label>
+            <input type="text" id="order-address" maxlength="140" placeholder="Rua, número, bairro, complemento" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-brand-muted focus:outline-none" />
+          </div>
+          <div>
+            <label for="order-payment" class="block text-xs font-semibold text-brand-cream/90 mb-1">Forma de pagamento</label>
+            <select id="order-payment" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+              <option value="Pix">Pix</option>
+              <option value="Cartão (Crédito/Débito)">Cartão (Crédito/Débito)</option>
+              <option value="Dinheiro">Dinheiro</option>
+            </select>
+          </div>
+
+          <!-- Desafio matemático anti-bot -->
+          <div class="p-3 rounded-xl bg-brand-dark border border-brand-border">
+            <label for="order-captcha" class="block text-xs font-semibold text-brand-amber mb-1.5">
+              Verificação anti-bot: quanto é <span id="order-captcha-question" class="text-white font-mono">?</span>?
+            </label>
+            <input type="number" id="order-captcha" required placeholder="Digite o resultado" class="w-full bg-brand-card border border-brand-border focus:border-brand-amber rounded-lg px-3 py-2 text-sm text-white focus:outline-none" />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-sm shadow-lg shadow-brand-orange/20 transition"
+        >
+          Finalizar Pedido & Gerar Comanda
+        </button>
+      </form>
+
+      <!-- Resultado do pedido (Token + PIN + Comanda WhatsApp) -->
+      <div id="order-success-box" class="hidden space-y-4 p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/40"></div>
+    </div>
+  </aside>
+
+  <!-- =====================================================================
+       5. PAINEL ADMINISTRATIVO (#/admin)
+       ===================================================================== -->
+  <div
+    id="admin-overlay"
+    class="hidden fixed inset-0 z-[140] bg-brand-dark/95 backdrop-blur-md overflow-y-auto p-4 sm:p-6"
+  >
+    <div class="max-w-6xl mx-auto">
+      <!-- Barra superior do Admin -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-brand-border">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-amber to-brand-orange flex items-center justify-center text-brand-dark">
+            <i data-lucide="shield" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="font-display text-xl font-extrabold text-white">Painel Administrativo</h2>
+            <p class="text-xs text-brand-muted">Nome da sua lanchonete • Rota protegida <span class="font-mono text-brand-amber">#/admin</span></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="admin-logout-btn" onclick="logoutAdmin()" class="hidden px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 text-xs font-bold transition">
+            Encerrar Admin
+          </button>
+          <button type="button" onclick="closeAdminPanel()" class="px-4 py-2 rounded-xl bg-brand-card hover:bg-brand-elevated border border-brand-border text-white text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            Voltar à Loja
+          </button>
+        </div>
+      </div>
+
+      <!-- Tela de login do Admin (exibida se não autenticado como admin) -->
+      <div id="admin-login-view" class="max-w-md mx-auto bg-brand-card border border-brand-amber/30 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5">
+        <div class="text-center space-y-1">
+          <h3 class="font-display text-xl font-extrabold text-white">Acesso Restrito</h3>
+          <p class="text-xs text-brand-muted">Autenticação via hash SHA-256 • Bloqueio de 60s após 3 erros</p>
+        </div>
+        <div id="admin-lockout-banner" class="hidden p-3 rounded-xl bg-rose-950/80 border border-rose-500/50 text-xs text-rose-200 text-center font-semibold"></div>
+        <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+          <div>
+            <label for="admin-email-input" class="block text-xs font-semibold text-brand-cream/90 mb-1">E-mail Admin</label>
+            <input type="email" id="admin-email-input" required placeholder="admin@bravaburger.com.br" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+          </div>
+          <div>
+            <label for="admin-pass-input" class="block text-xs font-semibold text-brand-cream/90 mb-1">Senha Admin</label>
+            <input type="password" id="admin-pass-input" required placeholder="••••••••" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+          </div>
+          <button type="submit" id="admin-login-submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark font-extrabold text-sm">
+            Autenticar no Painel
+          </button>
+        </form>
+      </div>
+
+      <!-- Conteúdo do Dashboard Admin -->
+      <div id="admin-dashboard-view" class="hidden space-y-6">
+        <!-- Abas -->
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="switchAdminTab('lanches')" data-admin-tab="lanches" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark transition">
+            Gerenciar Lanches
+          </button>
+          <button type="button" onclick="switchAdminTab('combos')" data-admin-tab="combos" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-brand-card border border-brand-border text-brand-muted hover:text-white transition">
+            Gerenciar Promoções & Combos
+          </button>
+          <button type="button" onclick="switchAdminTab('pedidos')" data-admin-tab="pedidos" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-brand-card border border-brand-border text-brand-muted hover:text-white transition">
+            Pedidos & Auditoria
+          </button>
+          <button type="button" onclick="switchAdminTab('stack')" data-admin-tab="stack" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-brand-card border border-brand-border text-brand-muted hover:text-white transition">
+            Stack & Deploy
+          </button>
+        </div>
+
+        <!-- ABA: GERENCIAR LANCHES -->
+        <div id="admin-panel-lanches" class="grid lg:grid-cols-12 gap-6">
+          <form onsubmit="handleAdminAddProduct(event)" class="lg:col-span-5 bg-brand-card border border-brand-border rounded-3xl p-6 space-y-4 h-fit">
+            <h3 class="font-display text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-5 h-5 text-brand-amber"></i>
+              Adicionar Novo Lanche
+            </h3>
+            <div>
+              <label for="adm-prod-name" class="block text-xs font-semibold text-brand-cream/90 mb-1">Nome do Lanche</label>
+              <input type="text" id="adm-prod-name" required maxlength="60" placeholder="Ex: Brava Costela BBQ" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="adm-prod-cat" class="block text-xs font-semibold text-brand-cream/90 mb-1">Categoria</label>
+                <select id="adm-prod-cat" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none">
+                  <option value="Hambúrgueres Artesanais">Hambúrgueres Artesanais</option>
+                  <option value="Lanches Tradicionais">Lanches Tradicionais</option>
+                  <option value="Porções">Porções</option>
+                  <option value="Bebidas">Bebidas</option>
+                  <option value="Sobremesas">Sobremesas</option>
+                </select>
+              </div>
+              <div>
+                <label for="adm-prod-price" class="block text-xs font-semibold text-brand-cream/90 mb-1">Preço (R$)</label>
+                <input type="number" id="adm-prod-price" required min="0.50" max="999" step="0.01" placeholder="34.90" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label for="adm-prod-badge" class="block text-xs font-semibold text-brand-cream/90 mb-1">Tag / Badge (opcional)</label>
+              <input type="text" id="adm-prod-badge" maxlength="25" placeholder="Ex: Novidade, Picante, Chef" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+            </div>
+            <div>
+              <label for="adm-prod-desc" class="block text-xs font-semibold text-brand-cream/90 mb-1">Descrição</label>
+              <textarea id="adm-prod-desc" required rows="3" maxlength="220" placeholder="Ingredientes e detalhes do preparo..." class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none resize-none"></textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark font-extrabold text-sm">
+              Publicar no Cardápio
+            </button>
+          </form>
+
+          <div class="lg:col-span-7 bg-brand-card border border-brand-border rounded-3xl p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display text-lg font-bold text-white">Lanches Cadastrados</h3>
+              <span id="adm-products-count" class="text-xs font-bold text-brand-amber">0 itens</span>
+            </div>
+            <div id="adm-products-list" class="space-y-3 max-h-[540px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- ABA: GERENCIAR PROMOÇÕES & COMBOS -->
+        <div id="admin-panel-combos" class="hidden grid lg:grid-cols-12 gap-6">
+          <form onsubmit="handleAdminAddCombo(event)" class="lg:col-span-5 bg-brand-card border border-brand-border rounded-3xl p-6 space-y-4 h-fit">
+            <h3 class="font-display text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="tag" class="w-5 h-5 text-brand-amber"></i>
+              Criar Promoção / Combo
+            </h3>
+            <div>
+              <label for="adm-combo-title" class="block text-xs font-semibold text-brand-cream/90 mb-1">Título do Combo</label>
+              <input type="text" id="adm-combo-title" required maxlength="60" placeholder="Ex: Combo Casal Brava" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+            </div>
+            <div>
+              <label for="adm-combo-items" class="block text-xs font-semibold text-brand-cream/90 mb-1">Itens Inclusos</label>
+              <textarea id="adm-combo-items" required rows="2" maxlength="200" placeholder="Ex: 2 Smash Duplo + 1 Fritas G + 2 Refris Lata" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none resize-none"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="adm-combo-orig" class="block text-xs font-semibold text-brand-cream/90 mb-1">Preço Original (R$)</label>
+                <input type="number" id="adm-combo-orig" required min="1" max="999" step="0.01" placeholder="89.90" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+              </div>
+              <div>
+                <label for="adm-combo-promo" class="block text-xs font-semibold text-brand-cream/90 mb-1">Preço Promo (R$)</label>
+                <input type="number" id="adm-combo-promo" required min="0.50" max="999" step="0.01" placeholder="64.90" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label for="adm-combo-badge" class="block text-xs font-semibold text-brand-cream/90 mb-1">Selo (opcional)</label>
+              <input type="text" id="adm-combo-badge" maxlength="25" placeholder="Ex: Oferta do Dia, Imperdível" class="w-full bg-brand-dark border border-brand-border focus:border-brand-amber rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark font-extrabold text-sm">
+              Publicar Promoção / Combo
+            </button>
+          </form>
+
+          <div class="lg:col-span-7 bg-brand-card border border-brand-border rounded-3xl p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display text-lg font-bold text-white">Promoções & Combos Ativos</h3>
+              <span id="adm-combos-count" class="text-xs font-bold text-brand-amber">0 combos</span>
+            </div>
+            <div id="adm-combos-list" class="space-y-3 max-h-[540px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- ABA: PEDIDOS & AUDITORIA -->
+        <div id="admin-panel-pedidos" class="hidden grid lg:grid-cols-2 gap-6">
+          <div class="bg-brand-card border border-brand-border rounded-3xl p-6">
+            <h3 class="font-display text-lg font-bold text-white mb-4">Pedidos Realizados</h3>
+            <div id="adm-orders-list" class="space-y-3 max-h-[460px] overflow-y-auto pr-1"></div>
+          </div>
+          <div class="bg-brand-card border border-brand-border rounded-3xl p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display text-lg font-bold text-white">Log de Auditoria & Segurança</h3>
+              <button type="button" onclick="clearAuditLogs()" class="text-xs text-rose-400 hover:underline font-semibold">Limpar logs</button>
+            </div>
+            <div id="adm-audit-list" class="space-y-2 max-h-[460px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- ABA: STACK & DEPLOY (SUPABASE SQL/RLS + VERCEL.JSON) -->
+        <div id="admin-panel-stack" class="hidden grid lg:grid-cols-2 gap-6">
+          <div class="bg-brand-card border border-brand-border rounded-3xl p-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-base font-bold text-white">Supabase SQL + RLS</h3>
+              <button type="button" onclick="copyTextFromElement('supabase-sql-code', 'SQL Supabase copiado!')" class="px-3 py-1.5 rounded-lg bg-brand-dark border border-brand-border text-xs font-bold text-brand-amber">Copiar SQL</button>
+            </div>
+            <pre id="supabase-sql-code" class="bg-brand-dark border border-brand-border rounded-2xl p-4 text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed">CREATE TABLE menu_items (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  price NUMERIC(10,2) NOT NULL CHECK (price &gt; 0),
+  description TEXT,
+  badge TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE combos (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  items TEXT NOT NULL,
+  original_price NUMERIC(10,2) NOT NULL,
+  promo_price NUMERIC(10,2) NOT NULL,
+  badge TEXT
+);
+
+ALTER TABLE menu_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE combos ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read menu" ON menu_items FOR SELECT USING (true);
+CREATE POLICY "Public read combos" ON combos FOR SELECT USING (true);</pre>
+          </div>
+          <div class="bg-brand-card border border-brand-border rounded-3xl p-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display text-base font-bold text-white">vercel.json (Cabeçalhos Seguros)</h3>
+              <button type="button" onclick="copyTextFromElement('vercel-json-code', 'vercel.json copiado!')" class="px-3 py-1.5 rounded-lg bg-brand-dark border border-brand-border text-xs font-bold text-brand-amber">Copiar JSON</button>
+            </div>
+            <pre id="vercel-json-code" class="bg-brand-dark border border-brand-border rounded-2xl p-4 text-[11px] font-mono text-amber-200 overflow-x-auto leading-relaxed">{
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" }
+      ]
+    }
+  ]
+}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       SCRIPT PRINCIPAL — SEGURANÇA, AUTH, CARDÁPIO, COMBOS, CARRINHO & ADMIN
+       ===================================================================== -->
+  <script>
+    'use strict';
+
+    // ---------------------------------------------------------------------
+    // CHAVES DE ARMAZENAMENTO & CONSTANTES
+    // ---------------------------------------------------------------------
+    const STORAGE_KEYS = Object.freeze({
+      USERS: 'brava_v4_users',
+      SESSION: 'brava_v4_session',
+      USER_LOCKOUT: 'brava_v4_user_lockout',
+      ADMIN_LOCKOUT: 'brava_v4_admin_lockout',
+      PRODUCTS: 'brava_v4_products',
+      COMBOS: 'brava_v4_combos',
+      CART: 'brava_v4_cart',
+      ORDERS: 'brava_v4_orders',
+      REVIEWS: 'brava_v4_reviews',
+      AUDIT: 'brava_v4_audit'
+    });
+
+    const DEMO_CLIENT_EMAIL = 'cliente@bravaburger.com.br';
+    const DEMO_ADMIN_EMAIL = 'admin@bravaburger.com.br';
+    const DEMO_PASS_RAW = 'Brava@2026!';
+    const WHATSAPP_NUMBER = '5519994932181';
+    const DELIVERY_FEE = 6.00;
+    const CATEGORIES = ['Todos', 'Hambúrgueres Artesanais', 'Lanches Tradicionais', 'Porções', 'Bebidas', 'Sobremesas'];
+
+    const DEFAULT_PRODUCTS = [
+      { id: 'p-smash-duplo', name: 'Brava Duplo Bacon Smash', category: 'Hambúrgueres Artesanais', price: 36.90, badge: 'Mais Pedido', description: 'Dois blends smash 110g, cheddar duplo derretido, bacon crocante, cebola roxa caramelizada e molho Brava no pão brioche.' },
+      { id: 'p-costela', name: 'Brava Costela Especial', category: 'Hambúrgueres Artesanais', price: 39.90, badge: 'Chef', description: 'Blend de costela 180g grelhado na brasa, queijo prato, rúcula, tomate confit e maionese de alho negro.' },
+      { id: 'p-gorgonzola', name: 'Gorgonzola Melt', category: 'Hambúrgueres Artesanais', price: 37.50, badge: 'Novo', description: 'Hambúrguer 160g, creme de gorgonzola, cebola crispy, mel picante e pão australiano selado.' },
+      { id: 'p-xtudo', name: 'X-Tudo da Casa', category: 'Lanches Tradicionais', price: 29.90, badge: 'Clássico', description: 'Hambúrguer bovino, presunto, mussarela, ovo, bacon, alface, tomate, milho, ervilha e maionese temperada.' },
+      { id: 'p-xfrango', name: 'X-Frango Catupiry', category: 'Lanches Tradicionais', price: 26.90, badge: '', description: 'Filé de frango grelhado em cubos, Catupiry original, queijo prato, milho e alface crocante.' },
+      { id: 'p-fritas-cheddar', name: 'Fritas Cheddar & Bacon (G)', category: 'Porções', price: 27.90, badge: 'Top 1', description: 'Porção generosa de batata crinkle sequinha coberta com cheddar cremoso e farofa de bacon crocante.' },
+      { id: 'p-onion', name: 'Onion Rings Artesanais', category: 'Porções', price: 22.00, badge: '', description: 'Anéis de cebola empanados na cerveja com molho barbecue defumado da casa.' },
+      { id: 'p-refri', name: 'Refrigerante Lata 350ml', category: 'Bebidas', price: 6.50, badge: '', description: 'Coca-Cola, Coca Zero, Guaraná Antarctica ou Sprite bem gelados.' },
+      { id: 'p-milkshake', name: 'Milk-Shake Nutella 400ml', category: 'Sobremesas', price: 19.90, badge: 'Doce', description: 'Sorvete de baunilha batido com creme de avelã, chantilly e calda de chocolate.' }
+    ];
+
+    const DEFAULT_COMBOS = [
+      { id: 'c-individual', title: 'Combo Brava Solo', items: '1 Brava Duplo Bacon Smash + 1 Fritas Individual + 1 Refrigerante Lata', originalPrice: 57.90, promoPrice: 44.90, badge: 'Oferta do Dia' },
+      { id: 'c-casal', title: 'Combo Casal na Brasa', items: '2 Hambúrgueres Artesanais (Smash Duplo) + 1 Fritas Cheddar & Bacon G + 2 Refris Lata', originalPrice: 114.70, promoPrice: 84.90, badge: 'Mais Vendido' },
+      { id: 'c-familia', title: 'Combo Galera 4x', items: '4 Lanches Tradicionais (X-Tudo/X-Frango) + 1 Onion Rings + 1 Refri 2L', originalPrice: 145.60, promoPrice: 109.90, badge: 'Economia Máxima' }
+    ];
+
+    const DEFAULT_REVIEWS = [
+      { id: 'r1', name: 'Rafael Mendes', rating: 5, comment: 'O Brava Duplo Bacon Smash chegou quentíssimo e o ponto da carne estava impecável. Melhor da cidade!', date: 'Hoje' },
+      { id: 'r2', name: 'Camila Rocha', rating: 5, comment: 'Pedi o Combo Casal na Brasa e superou as expectativas. A batata com cheddar veio super crocante.', date: 'Ontem' },
+      { id: 'r3', name: 'Lucas Ferreira', rating: 4, comment: 'Muito saboroso e o sistema de consultar pedido com Token e PIN passou muita confiança.', date: 'Há 2 dias' }
+    ];
+
+    // ---------------------------------------------------------------------
+    // ESTADO GLOBAL
+    // ---------------------------------------------------------------------
+    let products = [];
+    let combos = [];
+    let cart = [];
+    let orders = [];
+    let reviews = [];
+    let auditLogs = [];
+    let currentSession = null;
+    let isAdminAuthenticated = false;
+    let activeCategory = 'Todos';
+    let menuSearchTerm = '';
+    let selectedReviewStar = 5;
+    let reviewStarFilter = 0;
+    let orderCaptchaAnswer = 0;
+    const cardQtyDraft = {};
+
+    // ---------------------------------------------------------------------
+    // UTILITÁRIOS DE SEGURANÇA (ANTI-XSS, SHA-256, ANTI-SECRET)
+    // ---------------------------------------------------------------------
+    function sanitizeText(str, maxLen = 200) {
+      if (typeof str !== 'string') return '';
+      return str.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function containsSecretPattern(text) {
+      if (typeof text !== 'string') return false;
+      return /(sk-[a-zA-Z0-9_-]{8,}|Bearer\s+[a-zA-Z0-9._-]{10,}|service_role)/i.test(text);
+    }
+
+    function isValidEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+    }
+
+    function isStrongPassword(password) {
+      return typeof password === 'string' && password.length >= 8;
+    }
+
+    async function sha256Hex(text) {
+      if (window.crypto && window.crypto.subtle) {
+        const enc = new TextEncoder().encode(text);
+        const buf = await window.crypto.subtle.digest('SHA-256', enc);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      // Fallback simples caso Web Crypto não esteja disponível
+      let hash = 0;
+      for (let i = 0; i < text.length; i++) {
+        hash = ((hash << 5) - hash) + text.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash).toString(16).padStart(8, '0');
+    }
+
+    function generateTokenAndPin() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const arr = new Uint8Array(8);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(arr);
+      } else {
+        for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+      }
+      const part1 = Array.from(arr.slice(0, 4)).map(v => chars[v % chars.length]).join('');
+      const part2 = Array.from(arr.slice(4, 8)).map(v => chars[v % chars.length]).join('');
+      const pinNum = (arr[0] * 17 + arr[3] * 13 + arr[7] * 7) % 9000 + 1000;
+      return { token: `BRV-${part1}-${part2}`, pin: String(pinNum) };
+    }
+
+    function formatBRL(value) {
+      const num = Number(value) || 0;
+      return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function maskPhone(phone) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      if (digits.length < 4) return '****';
+      return `(**) *****-${digits.slice(-4)}`;
+    }
+
+    function maskAddress(addr) {
+      if (!addr || addr === 'Retirada no balcão') return addr || 'Retirada no balcão';
+      const words = addr.trim().split(/\s+/);
+      if (words.length <= 2) return `${words[0]} ***`;
+      return `${words[0]} ${words[1]} *** (${addr.length} chars)`;
+    }
+
+    function recordAudit(type, message) {
+      auditLogs.unshift({
+        id: Date.now() + Math.random(),
+        type: sanitizeText(type, 30),
+        message: sanitizeText(message, 180),
+        time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      });
+      auditLogs = auditLogs.slice(0, 60);
+      saveJSON(STORAGE_KEYS.AUDIT, auditLogs);
+      if (isAdminAuthenticated) renderAdminOrdersAndAudit();
+    }
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveJSON(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+
+    function showToast(msg, kind = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = kind === 'error'
+        ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+        : 'bg-brand-card/95 border-brand-amber/50 text-white';
+      el.className = `pointer-events-auto p-3.5 rounded-2xl border shadow-xl text-xs font-semibold animate-pop ${colors}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    // ---------------------------------------------------------------------
+    // INICIALIZAÇÃO DE DADOS
+    // ---------------------------------------------------------------------
+    function hydrateState() {
+      const savedProds = loadJSON(STORAGE_KEYS.PRODUCTS, null);
+      products = Array.isArray(savedProds) && savedProds.length ? savedProds : [...DEFAULT_PRODUCTS];
+      const savedCombos = loadJSON(STORAGE_KEYS.COMBOS, null);
+      combos = Array.isArray(savedCombos) && savedCombos.length ? savedCombos : [...DEFAULT_COMBOS];
+      const savedCart = loadJSON(STORAGE_KEYS.CART, []);
+      cart = Array.isArray(savedCart) ? savedCart : [];
+      const savedOrders = loadJSON(STORAGE_KEYS.ORDERS, []);
+      orders = Array.isArray(savedOrders) ? savedOrders : [];
+      const savedReviews = loadJSON(STORAGE_KEYS.REVIEWS, null);
+      reviews = Array.isArray(savedReviews) && savedReviews.length ? savedReviews : [...DEFAULT_REVIEWS];
+      const savedAudit = loadJSON(STORAGE_KEYS.AUDIT, []);
+      auditLogs = Array.isArray(savedAudit) ? savedAudit : [];
+    }
+
+    async function ensureDemoUsers() {
+      const users = loadJSON(STORAGE_KEYS.USERS, []);
+      let changed = false;
+      if (!users.some(u => u.email === DEMO_CLIENT_EMAIL)) {
+        users.push({
+          name: 'Cliente Demo',
+          email: DEMO_CLIENT_EMAIL,
+          role: 'client',
+          passwordHash: await sha256Hex(`${DEMO_CLIENT_EMAIL}:${DEMO_PASS_RAW}`)
+        });
+        changed = true;
+      }
+      if (!users.some(u => u.email === DEMO_ADMIN_EMAIL)) {
+        users.push({
+          name: 'Administrador',
+          email: DEMO_ADMIN_EMAIL,
+          role: 'admin',
+          passwordHash: await sha256Hex(`${DEMO_ADMIN_EMAIL}:${DEMO_PASS_RAW}`)
+        });
+        changed = true;
+      }
+      if (changed) saveJSON(STORAGE_KEYS.USERS, users);
+    }
+
+    // ---------------------------------------------------------------------
+    // 1. AUTENTICAÇÃO DO USUÁRIO (LOGIN / CADASTRO / CONVIDADO)
+    // ---------------------------------------------------------------------
+    function switchAuthTab(tab) {
+      const lForm = document.getElementById('auth-login-form');
+      const rForm = document.getElementById('auth-register-form');
+      const lTab = document.getElementById('auth-tab-login');
+      const rTab = document.getElementById('auth-tab-register');
+      if (tab === 'register') {
+        lForm.classList.add('hidden');
+        rForm.classList.remove('hidden');
+        rTab.className = 'py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark transition';
+        lTab.className = 'py-2.5 rounded-xl text-xs sm:text-sm font-bold text-brand-muted hover:text-white transition';
+      } else {
+        rForm.classList.add('hidden');
+        lForm.classList.remove('hidden');
+        lTab.className = 'py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark transition';
+        rTab.className = 'py-2.5 rounded-xl text-xs sm:text-sm font-bold text-brand-muted hover:text-white transition';
+      }
+    }
+
+    function fillDemoAccount(type) {
+      document.getElementById('login-email').value = type === 'admin' ? DEMO_ADMIN_EMAIL : DEMO_CLIENT_EMAIL;
+      document.getElementById('login-password').value = DEMO_PASS_RAW;
+    }
+
+    function updateUserLockoutUI() {
+      const st = loadJSON(STORAGE_KEYS.USER_LOCKOUT, { fails: 0, lockedUntil: 0 });
+      const banner = document.getElementById('auth-lockout-banner');
+      const btn = document.getElementById('auth-login-submit');
+      const now = Date.now();
+      if (st.lockedUntil > now) {
+        const secs = Math.ceil((st.lockedUntil - now) / 1000);
+        banner.textContent = `Muitas tentativas falhas. Bloqueado por ${secs}s.`;
+        banner.classList.remove('hidden');
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        banner.classList.add('hidden');
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+    }
+
+    function applySessionUI() {
+      const name = currentSession ? currentSession.name : 'Convidado';
+      const isAdmin = currentSession && currentSession.role === 'admin';
+      document.getElementById('header-user-name').textContent = name;
+      document.getElementById('mobile-user-name').textContent = name;
+      const hAdmin = document.getElementById('header-admin-btn');
+      const mAdmin = document.getElementById('mobile-admin-btn');
+      if (isAdmin) {
+        hAdmin.classList.remove('hidden');
+        hAdmin.classList.add('inline-flex');
+        mAdmin.classList.remove('hidden');
+        isAdminAuthenticated = true;
+      } else {
+        hAdmin.classList.add('hidden');
+        hAdmin.classList.remove('inline-flex');
+        mAdmin.classList.add('hidden');
+      }
+    }
+
+    function closeAuthOverlay() {
+      const overlay = document.getElementById('auth-overlay');
+      overlay.classList.add('auth-exit');
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }, 320);
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    async function handleUserLogin(e) {
+      e.preventDefault();
+      if (document.getElementById('login-website').value) return;
+      const st = loadJSON(STORAGE_KEYS.USER_LOCKOUT, { fails: 0, lockedUntil: 0 });
+      if (st.lockedUntil > Date.now()) {
+        updateUserLockoutUI();
+        return;
+      }
+
+      const rawEmail = document.getElementById('login-email').value;
+      const rawPass = document.getElementById('login-password').value;
+      if (containsSecretPattern(rawEmail) || containsSecretPattern(rawPass)) {
+        recordAudit('SECRET_BLOCK', 'Tentativa de inserir chave privada no login.');
+        showToast('Bloqueio: padrão de chave privada detectado.', 'error');
+        return;
+      }
+
+      const email = sanitizeText(rawEmail, 80).toLowerCase();
+      if (!isValidEmail(email)) {
+        showToast('Informe um e-mail válido.', 'error');
+        return;
+      }
+
+      await ensureDemoUsers();
+      const users = loadJSON(STORAGE_KEYS.USERS, []);
+      const hash = await sha256Hex(`${email}:${rawPass}`);
+      const found = users.find(u => u.email === email && u.passwordHash === hash);
+
+      if (!found) {
+        const nextFails = (st.fails || 0) + 1;
+        if (nextFails >= 5) {
+          saveJSON(STORAGE_KEYS.USER_LOCKOUT, { fails: 0, lockedUntil: Date.now() + 30000 });
+          recordAudit('BRUTE_FORCE', `Login bloqueado 30s após 5 falhas (${email}).`);
+          updateUserLockoutUI();
+          showToast('5 tentativas inválidas! Aguarde 30s.', 'error');
+        } else {
+          saveJSON(STORAGE_KEYS.USER_LOCKOUT, { fails: nextFails, lockedUntil: 0 });
+          showToast(`E-mail ou senha incorretos (${nextFails}/5).`, 'error');
+        }
+        return;
+      }
+
+      saveJSON(STORAGE_KEYS.USER_LOCKOUT, { fails: 0, lockedUntil: 0 });
+      currentSession = { name: found.name, email: found.email, role: found.role || 'client' };
+      sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentSession));
+      applySessionUI();
+      closeAuthOverlay();
+      recordAudit('AUTH_OK', `Login realizado: ${found.email} (${currentSession.role}).`);
+      showToast(`Bem-vindo, ${found.name}!`);
+    }
+
+    async function handleUserRegister(e) {
+      e.preventDefault();
+      if (document.getElementById('reg-website').value) return;
+      const rawName = document.getElementById('reg-name').value;
+      const rawEmail = document.getElementById('reg-email').value;
+      const rawPass = document.getElementById('reg-password').value;
+
+      if (containsSecretPattern(rawName) || containsSecretPattern(rawEmail) || containsSecretPattern(rawPass)) {
+        recordAudit('SECRET_BLOCK', 'Chave privada bloqueada no cadastro.');
+        showToast('Bloqueio: padrão de chave privada detectado.', 'error');
+        return;
+      }
+
+      const name = sanitizeText(rawName, 60);
+      const email = sanitizeText(rawEmail, 80).toLowerCase();
+      if (name.length < 2) {
+        showToast('Informe um nome válido.', 'error');
+        return;
+      }
+      if (!isValidEmail(email)) {
+        showToast('Informe um e-mail válido.', 'error');
+        return;
+      }
+      if (!isStrongPassword(rawPass)) {
+        showToast('A senha deve ter no mínimo 8 caracteres.', 'error');
+        return;
+      }
+
+      await ensureDemoUsers();
+      const users = loadJSON(STORAGE_KEYS.USERS, []);
+      if (users.some(u => u.email === email)) {
+        showToast('E-mail já cadastrado. Faça login.', 'error');
+        switchAuthTab('login');
+        return;
+      }
+
+      users.push({
+        name,
+        email,
+        role: 'client',
+        passwordHash: await sha256Hex(`${email}:${rawPass}`)
+      });
+      saveJSON(STORAGE_KEYS.USERS, users);
+      currentSession = { name, email, role: 'client' };
+      sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentSession));
+      applySessionUI();
+      closeAuthOverlay();
+      showToast(`Conta criada! Bem-vindo, ${name.split(' ')[0]}!`);
+    }
+
+    function continueAsGuest() {
+      currentSession = { name: 'Convidado', email: '', role: 'guest' };
+      sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentSession));
+      applySessionUI();
+      closeAuthOverlay();
+      showToast('Você entrou como convidado.');
+    }
+
+    function logoutUser() {
+      currentSession = null;
+      isAdminAuthenticated = false;
+      sessionStorage.removeItem(STORAGE_KEYS.SESSION);
+      applySessionUI();
+      document.getElementById('auth-login-form').reset();
+      document.getElementById('auth-register-form').reset();
+      switchAuthTab('login');
+      const overlay = document.getElementById('auth-overlay');
+      overlay.classList.remove('hidden', 'auth-exit');
+      overlay.classList.add('flex');
+      document.body.classList.add('overflow-hidden');
+      showToast('Sessão encerrada.');
+    }
+
+    // ---------------------------------------------------------------------
+    // 3. CARDÁPIO INTERATIVO DINÂMICO
+    // ---------------------------------------------------------------------
+    function renderCategoryFilters() {
+      const container = document.getElementById('category-filters');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const active = cat === activeCategory;
+        const cls = active
+          ? 'bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark font-extrabold border-transparent'
+          : 'bg-brand-card text-brand-muted hover:text-white border-brand-border hover:border-brand-amber/40';
+        return `<button type="button" onclick="setCategory('${escapeHTML(cat)}')" class="px-4 py-2 rounded-xl border text-xs sm:text-sm whitespace-nowrap transition ${cls}">${escapeHTML(cat)}</button>`;
+      }).join('');
+    }
+
+    function setCategory(cat) {
+      activeCategory = cat;
+      renderCategoryFilters();
+      renderMenu();
+    }
+
+    function handleMenuSearch(val) {
+      menuSearchTerm = sanitizeText(val, 60).toLowerCase();
+      renderMenu();
+    }
+
+    function adjustDraftQty(id, delta) {
+      const cur = cardQtyDraft[id] || 1;
+      cardQtyDraft[id] = Math.max(1, Math.min(20, cur + delta));
+      const el = document.getElementById(`qty-draft-${id}`);
+      if (el) el.textContent = cardQtyDraft[id];
+    }
+
+    function renderMenu() {
+      const grid = document.getElementById('menu-grid');
+      const filtered = products.filter(p => {
+        const matchCat = activeCategory === 'Todos' || p.category === activeCategory;
+        const matchSearch = !menuSearchTerm ||
+          p.name.toLowerCase().includes(menuSearchTerm) ||
+          (p.description || '').toLowerCase().includes(menuSearchTerm);
+        return matchCat && matchSearch;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center bg-brand-card border border-brand-border rounded-3xl text-brand-muted text-sm">Nenhum item encontrado para esta busca.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const qty = cardQtyDraft[p.id] || 1;
+        const badgeHTML = p.badge
+          ? `<span class="px-2.5 py-0.5 rounded-full bg-brand-amber/15 border border-brand-amber/30 text-brand-amber text-[10px] font-extrabold uppercase tracking-wider">${escapeHTML(p.badge)}</span>`
+          : '';
+        return `
+          <article class="bg-brand-card border border-brand-border hover:border-brand-amber/40 rounded-3xl p-5 flex flex-col justify-between gap-4 transition">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-brand-muted">${escapeHTML(p.category)}</span>
+                ${badgeHTML}
+              </div>
+              <h3 class="font-display text-lg font-extrabold text-white leading-snug">${escapeHTML(p.name)}</h3>
+              <p class="text-xs sm:text-sm text-brand-muted leading-relaxed">${escapeHTML(p.description)}</p>
+            </div>
+            <div class="pt-3 border-t border-brand-border flex items-center justify-between gap-3">
+              <span class="font-display text-xl font-extrabold text-brand-amber">${formatBRL(p.price)}</span>
+              <div class="flex items-center gap-2">
+                <div class="inline-flex items-center rounded-xl bg-brand-dark border border-brand-border">
+                  <button type="button" onclick="adjustDraftQty('${escapeHTML(p.id)}', -1)" class="px-2.5 py-1.5 text-brand-muted hover:text-white font-bold">−</button>
+                  <span id="qty-draft-${escapeHTML(p.id)}" class="w-6 text-center text-xs font-bold text-white">${qty}</span>
+                  <button type="button" onclick="adjustDraftQty('${escapeHTML(p.id)}', 1)" class="px-2.5 py-1.5 text-brand-muted hover:text-white font-bold">+</button>
+                </div>
+                <button type="button" onclick="addProductToCart('${escapeHTML(p.id)}')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-xs transition active:scale-95">
+                  Adicionar
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. SEÇÃO PROMOÇÕES & COMBOS
+    // ---------------------------------------------------------------------
+    function renderCombos() {
+      const grid = document.getElementById('combos-grid');
+      document.getElementById('combos-count-pill').textContent = `${combos.length} oferta${combos.length === 1 ? '' : 's'} ativa${combos.length === 1 ? '' : 's'}`;
+
+      if (!combos.length) {
+        grid.innerHTML = `<div class="col-span-full py-10 text-center bg-brand-card border border-brand-border rounded-3xl text-brand-muted text-sm">Nenhuma promoção cadastrada no momento.</div>`;
+        return;
+      }
+
+      grid.innerHTML = combos.map(c => {
+        const orig = Number(c.originalPrice) || 0;
+        const promo = Number(c.promoPrice) || 0;
+        const saved = Math.max(0, orig - promo);
+        const pct = orig > 0 ? Math.round((saved / orig) * 100) : 0;
+        return `
+          <article class="bg-brand-card border border-brand-amber/35 rounded-3xl p-6 flex flex-col justify-between gap-5 relative overflow-hidden shadow-xl">
+            <div class="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-brand-orange/15 blur-2xl pointer-events-none"></div>
+            <div class="relative space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-full bg-brand-amber text-brand-dark text-[11px] font-extrabold uppercase tracking-wider">-${pct}% OFF</span>
+                ${c.badge ? `<span class="text-[11px] font-bold text-orange-300">${escapeHTML(c.badge)}</span>` : ''}
+              </div>
+              <h3 class="font-display text-xl font-extrabold text-white">${escapeHTML(c.title)}</h3>
+              <p class="text-xs sm:text-sm text-brand-cream/85 leading-relaxed">${escapeHTML(c.items)}</p>
+            </div>
+            <div class="relative pt-4 border-t border-brand-border space-y-3">
+              <div class="flex items-end justify-between gap-2">
+                <div>
+                  <span class="block text-xs text-brand-muted line-through">${formatBRL(orig)}</span>
+                  <span class="font-display text-2xl font-extrabold text-brand-amber">${formatBRL(promo)}</span>
+                </div>
+                <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold">
+                  Economize ${formatBRL(saved)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onclick="addComboToCart('${escapeHTML(c.id)}')"
+                class="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-orange hover:brightness-110 text-brand-dark font-extrabold text-xs sm:text-sm transition active:scale-[0.98]"
+              >
+                Adicionar Combo ao Carrinho
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------------------
+    // 6. CARRINHO LATERAL & CHECKOUT WHATSAPP
+    // ---------------------------------------------------------------------
+    function refreshOrderCaptcha() {
+      const a = Math.floor(Math.random() * 8) + 2;
+      const b = Math.floor(Math.random() * 8) + 1;
+      orderCaptchaAnswer = a + b;
+      const qEl = document.getElementById('order-captcha-question');
+      if (qEl) qEl.textContent = `${a} + ${b}`;
+    }
+
+    function toggleCartDrawer(open) {
+      const drawer = document.getElementById('cart-drawer');
+      const backdrop = document.getElementById('cart-backdrop');
+      if (open) {
+        backdrop.classList.remove('hidden');
+        drawer.classList.remove('translate-x-full');
+        if (currentSession && !document.getElementById('order-name').value && currentSession.name !== 'Convidado') {
+          document.getElementById('order-name').value = currentSession.name;
+        }
+      } else {
+        backdrop.classList.add('hidden');
+        drawer.classList.add('translate-x-full');
+      }
+    }
+
+    function quickAddFeatured() {
+      const item = products[0];
+      if (!item) return;
+      addCartEntry({ id: item.id, name: item.name, price: Number(item.price), type: 'item' }, 1);
+      toggleCartDrawer(true);
+    }
+
+    function addProductToCart(id) {
+      const p = products.find(x => x.id === id);
+      if (!p) return;
+      const qty = cardQtyDraft[id] || 1;
+      addCartEntry({ id: p.id, name: p.name, price: Number(p.price), type: 'item' }, qty);
+      cardQtyDraft[id] = 1;
+      const el = document.getElementById(`qty-draft-${id}`);
+      if (el) el.textContent = '1';
+    }
+
+    function addComboToCart(id) {
+      const c = combos.find(x => x.id === id);
+      if (!c) return;
+      addCartEntry({ id: c.id, name: `[Combo] ${c.title}`, price: Number(c.promoPrice), type: 'combo' }, 1);
+    }
+
+    function addCartEntry(entry, qty) {
+      const existing = cart.find(i => i.id === entry.id && i.type === entry.type);
+      if (existing) {
+        existing.qty = Math.min(20, existing.qty + qty);
+      } else {
+        cart.push({ ...entry, qty: Math.min(20, qty) });
+      }
+      saveJSON(STORAGE_KEYS.CART, cart);
+      document.getElementById('order-success-box').classList.add('hidden');
+      updateCartUI();
+      showToast(`${entry.name} adicionado ao carrinho!`);
+    }
+
+    function updateCartItemQty(idx, delta) {
+      if (!cart[idx]) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      saveJSON(STORAGE_KEYS.CART, cart);
+      updateCartUI();
+    }
+
+    function removeCartItem(idx) {
+      cart.splice(idx, 1);
+      saveJSON(STORAGE_KEYS.CART, cart);
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      const totalCount = cart.reduce((sum, i) => sum + i.qty, 0);
+      document.getElementById('cart-count-badge').textContent = totalCount;
+
+      const container = document.getElementById('cart-items-container');
+      const form = document.getElementById('checkout-form');
+
+      if (!cart.length) {
+        container.innerHTML = `<div class="py-10 text-center text-brand-muted text-sm">Seu carrinho está vazio.<br/><span class="text-xs">Adicione lanches ou combos do cardápio!</span></div>`;
+        form.classList.add('hidden');
+        return;
+      }
+
+      form.classList.remove('hidden');
+      container.innerHTML = cart.map((i, idx) => `
+        <div class="p-3 rounded-2xl bg-brand-dark border border-brand-border flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h4 class="text-xs sm:text-sm font-bold text-white truncate">${escapeHTML(i.name)}</h4>
+            <span class="text-xs font-semibold text-brand-amber">${formatBRL(i.price * i.qty)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="updateCartItemQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-brand-card border border-brand-border text-white font-bold">−</button>
+            <span class="w-5 text-center text-xs font-bold text-white">${i.qty}</span>
+            <button type="button" onclick="updateCartItemQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-brand-card border border-brand-border text-white font-bold">+</button>
+            <button type="button" onclick="removeCartItem(${idx})" class="p-1.5 text-rose-400 hover:text-rose-300" aria-label="Remover"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+      `).join('');
+
+      const deliveryType = document.querySelector('input[name="deliveryType"]:checked')?.value || 'entrega';
+      const addrGroup = document.getElementById('order-address-group');
+      const addrInput = document.getElementById('order-address');
+      if (deliveryType === 'retirada') {
+        addrGroup.classList.add('hidden');
+        addrInput.required = false;
+      } else {
+        addrGroup.classList.remove('hidden');
+        addrInput.required = true;
+      }
+
+      const subtotal = cart.reduce((sum, i) => sum + (Number(i.price) * i.qty), 0);
+      const fee = deliveryType === 'entrega' ? DELIVERY_FEE : 0;
+      document.getElementById('cart-subtotal').textContent = formatBRL(subtotal);
+      document.getElementById('cart-fee').textContent = fee === 0 ? 'Grátis' : formatBRL(fee);
+      document.getElementById('cart-total').textContent = formatBRL(subtotal + fee);
+      lucide.createIcons();
+    }
+
+    function maskPhoneInput(el) {
+      let v = el.value.replace(/\D/g, '').slice(0, 11);
+      if (v.length > 6) v = `(${v.slice(0, 2)}) ${v.slice(2, 7)}-${v.slice(7)}`;
+      else if (v.length > 2) v = `(${v.slice(0, 2)}) ${v.slice(2)}`;
+      el.value = v;
+    }
+
+    function handleCheckoutSubmit(e) {
+      e.preventDefault();
+      if (document.getElementById('order-website').value) return;
+      if (!cart.length) return;
+
+      const userCaptcha = Number(document.getElementById('order-captcha').value);
+      if (userCaptcha !== orderCaptchaAnswer) {
+        recordAudit('CAPTCHA_FAIL', 'Resposta incorreta no desafio anti-bot do checkout.');
+        showToast('Resposta da verificação anti-bot incorreta.', 'error');
+        refreshOrderCaptcha();
+        return;
+      }
+
+      const name = sanitizeText(document.getElementById('order-name').value, 60);
+      const phone = sanitizeText(document.getElementById('order-phone').value, 20);
+      const deliveryType = document.querySelector('input[name="deliveryType"]:checked')?.value || 'entrega';
+      const address = deliveryType === 'entrega'
+        ? sanitizeText(document.getElementById('order-address').value, 140)
+        : 'Retirada no balcão';
+      const payment = sanitizeText(document.getElementById('order-payment').value, 40);
+
+      if (containsSecretPattern(name) || containsSecretPattern(address)) {
+        recordAudit('SECRET_BLOCK', 'Chave privada bloqueada no checkout.');
+        showToast('Bloqueio de segurança no formulário.', 'error');
+        return;
+      }
+
+      const subtotal = cart.reduce((sum, i) => sum + (Number(i.price) * i.qty), 0);
+      const fee = deliveryType === 'entrega' ? DELIVERY_FEE : 0;
+      const total = subtotal + fee;
+      const { token, pin } = generateTokenAndPin();
+
+      const orderObj = {
+        token,
+        pin,
+        name,
+        phone,
+        address,
+        deliveryType,
+        payment,
+        items: cart.map(i => ({ name: i.name, qty: i.qty, price: i.price })),
+        total,
+        status: 'Em preparo',
+        createdAt: new Date().toLocaleString('pt-BR')
+      };
+
+      orders.unshift(orderObj);
+      saveJSON(STORAGE_KEYS.ORDERS, orders);
+      recordAudit('ORDER_OK', `Pedido ${token} criado (${formatBRL(total)}).`);
+
+      const comandaLines = [
+        `*NOVO PEDIDO — NOME DA SUA LANCHONETE*`,
+        `Token: ${token} | PIN: ${pin}`,
+        `Cliente: ${name}`,
+        `Telefone: ${phone}`,
+        `Recebimento: ${deliveryType === 'entrega' ? 'Entrega' : 'Retirada'}`,
+        ...(deliveryType === 'entrega' ? [`Endereço: ${address}`] : []),
+        `Pagamento: ${payment}`,
+        ``,
+        `*Itens:*`,
+        ...orderObj.items.map(i => `• ${i.qty}x ${i.name} — ${formatBRL(i.price)} un. (${formatBRL(i.price * i.qty)})`),
+        ``,
+        `Subtotal: ${formatBRL(subtotal)}`,
+        `Taxa de entrega: ${fee === 0 ? 'Grátis' : formatBRL(fee)}`,
+        `*Total: ${formatBRL(total)}*`
+      ].join('\n');
+
+      const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(comandaLines)}`;
+
+      const box = document.getElementById('order-success-box');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex items-center gap-2 text-emerald-400 font-extrabold text-sm">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          Pedido confirmado com sucesso!
+        </div>
+        <div class="p-3 rounded-xl bg-brand-dark border border-emerald-500/30 text-xs space-y-1 font-mono">
+          <div>Token: <strong class="text-brand-amber">${escapeHTML(token)}</strong></div>
+          <div>PIN de consulta: <strong class="text-white">${escapeHTML(pin)}</strong></div>
+        </div>
+        <a
+          href="${whatsappUrl}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/40"
+        >
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          Enviar pedido no WhatsApp
+        </a>
+        <textarea id="comanda-textarea" readonly rows="8" class="w-full bg-brand-dark border border-brand-border rounded-xl p-2.5 text-[11px] font-mono text-brand-cream">${escapeHTML(comandaLines)}</textarea>
+        <button type="button" onclick="copyTextFromElement('comanda-textarea', 'Comanda copiada! Cole no WhatsApp.')" class="w-full py-2.5 rounded-xl bg-brand-card hover:bg-brand-elevated border border-brand-border text-brand-cream font-bold text-xs transition">
+          Copiar comanda
+        </button>
+      `;
+
+      // Abre automaticamente o WhatsApp em nova aba com o pedido pronto
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+
+      cart = [];
+      saveJSON(STORAGE_KEYS.CART, cart);
+      document.getElementById('checkout-form').reset();
+      refreshOrderCaptcha();
+      updateCartUI();
+      if (isAdminAuthenticated) renderAdminOrdersAndAudit();
+      lucide.createIcons();
+      showToast(`Pedido ${token} gerado! Abrindo WhatsApp...`);
+    }
+
+    // ---------------------------------------------------------------------
+    // 7A. CONSULTA ANTI-IDOR
+    // ---------------------------------------------------------------------
+    function handleOrderLookup(e) {
+      e.preventDefault();
+      if (document.getElementById('lookup-website').value) return;
+      const token = sanitizeText(document.getElementById('lookup-token').value, 24).toUpperCase();
+      const pin = sanitizeText(document.getElementById('lookup-pin').value, 4);
+      const result = document.getElementById('lookup-result');
+
+      const found = orders.find(o => o.token === token && o.pin === pin);
+      result.classList.remove('hidden');
+
+      if (!found) {
+        recordAudit('IDOR_ATTEMPT', `Tentativa de consulta inválida para token ${token}.`);
+        result.innerHTML = `<div class="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200 font-semibold">Pedido não encontrado ou PIN incorreto. Acesso negado por segurança.</div>`;
+        return;
+      }
+
+      result.innerHTML = `
+        <div class="p-4 rounded-2xl bg-brand-dark border border-emerald-500/40 space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-mono font-bold text-brand-amber">${escapeHTML(found.token)}</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${escapeHTML(found.status)}</span>
+          </div>
+          <div class="text-brand-cream"><strong>Cliente:</strong> ${escapeHTML(found.name)}</div>
+          <div class="text-brand-muted"><strong>Telefone:</strong> ${escapeHTML(maskPhone(found.phone))}</div>
+          <div class="text-brand-muted"><strong>Endereço:</strong> ${escapeHTML(maskAddress(found.address))}</div>
+          <div class="text-brand-cream pt-1 border-t border-brand-border"><strong>Total:</strong> <span class="text-brand-amber font-bold">${formatBRL(found.total)}</span> (${escapeHTML(found.payment)})</div>
+        </div>
+      `;
+    }
+
+    // ---------------------------------------------------------------------
+    // 7B. AVALIAÇÕES
+    // ---------------------------------------------------------------------
+    function selectReviewStar(star) {
+      selectedReviewStar = star;
+      const btns = document.querySelectorAll('.star-pick-btn');
+      btns.forEach((btn, idx) => {
+        const icon = btn.querySelector('i, svg');
+        if (idx < star) {
+          btn.classList.add('text-brand-amber');
+          btn.classList.remove('text-zinc-600');
+          if (icon) icon.classList.add('fill-brand-amber');
+        } else {
+          btn.classList.remove('text-brand-amber');
+          btn.classList.add('text-zinc-600');
+          if (icon) icon.classList.remove('fill-brand-amber');
+        }
+      });
+    }
+
+    function setReviewFilter(star) {
+      reviewStarFilter = star;
+      document.querySelectorAll('.review-filter-btn').forEach(btn => {
+        const isCurrent = Number(btn.dataset.starFilter) === star;
+        btn.className = isCurrent
+          ? 'review-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-amber text-brand-dark transition'
+          : 'review-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand-dark text-brand-muted hover:text-white border border-brand-border transition';
+      });
+      renderReviews();
+    }
+
+    function handleReviewSubmit(e) {
+      e.preventDefault();
+      if (document.getElementById('review-website').value) return;
+      const name = sanitizeText(document.getElementById('review-name').value, 50);
+      const comment = sanitizeText(document.getElementById('review-comment').value, 400);
+
+      if (containsSecretPattern(name) || containsSecretPattern(comment)) {
+        recordAudit('SECRET_BLOCK', 'Chave privada bloqueada na avaliação.');
+        showToast('Bloqueio de segurança no comentário.', 'error');
+        return;
+      }
+
+      if (name.length < 2 || comment.length < 5) {
+        showToast('Escreva seu nome e um comentário válido.', 'error');
+        return;
+      }
+
+      reviews.unshift({
+        id: 'r-' + Date.now(),
+        name,
+        rating: selectedReviewStar,
+        comment,
+        date: 'Agora'
+      });
+      saveJSON(STORAGE_KEYS.REVIEWS, reviews);
+      e.target.reset();
+      selectReviewStar(5);
+      renderReviews();
+      showToast('Avaliação publicada com sucesso!');
+    }
+
+    function renderReviews() {
+      const total = reviews.length;
+      const avg = total ? (reviews.reduce((s, r) => s + r.rating, 0) / total).toFixed(1) : '5.0';
+      document.getElementById('reviews-avg').textContent = avg;
+      document.getElementById('hero-avg-rating').textContent = avg;
+      document.getElementById('reviews-total-label').textContent = `${total} avaliaç${total === 1 ? 'ão' : 'ões'}`;
+
+      const barsEl = document.getElementById('reviews-bars');
+      barsEl.innerHTML = [5, 4, 3, 2, 1].map(star => {
+        const count = reviews.filter(r => r.rating === star).length;
+        const pct = total ? Math.round((count / total) * 100) : 0;
+        return `
+          <div class="flex items-center gap-2 text-xs">
+            <span class="w-6 text-brand-muted font-semibold">${star}★</span>
+            <div class="flex-1 h-2 rounded-full bg-brand-dark overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-brand-amber to-brand-orange rounded-full" style="width:${pct}%"></div>
+            </div>
+            <span class="w-7 text-right text-brand-muted font-mono">${count}</span>
+          </div>
+        `;
+      }).join('');
+
+      const listEl = document.getElementById('reviews-list');
+      const filtered = reviewStarFilter === 0 ? reviews : reviews.filter(r => r.rating === reviewStarFilter);
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="p-8 text-center bg-brand-card border border-brand-border rounded-3xl text-sm text-brand-muted">Nenhuma avaliação com ${reviewStarFilter} estrela(s).</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(r => `
+        <article class="bg-brand-card border border-brand-border rounded-3xl p-5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-sm text-white">${escapeHTML(r.name)}</h4>
+              <span class="text-[11px] text-brand-muted">${escapeHTML(r.date)}</span>
+            </div>
+            <span class="text-brand-amber text-sm tracking-tight">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-brand-cream/85 leading-relaxed">${escapeHTML(r.comment)}</p>
+        </article>
+      `).join('');
+    }
+
+    // ---------------------------------------------------------------------
+    // 5. PAINEL ADMINISTRATIVO (#/admin)
+    // ---------------------------------------------------------------------
+    function openAdminPanel() {
+      location.hash = '#/admin';
+      const overlay = document.getElementById('admin-overlay');
+      overlay.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      syncAdminView();
+      lucide.createIcons();
+    }
+
+    function closeAdminPanel() {
+      if (location.hash === '#/admin') history.replaceState(null, '', '#inicio');
+      document.getElementById('admin-overlay').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    function syncAdminView() {
+      const loginView = document.getElementById('admin-login-view');
+      const dashView = document.getElementById('admin-dashboard-view');
+      const logoutBtn = document.getElementById('admin-logout-btn');
+      if (isAdminAuthenticated) {
+        loginView.classList.add('hidden');
+        dashView.classList.remove('hidden');
+        logoutBtn.classList.remove('hidden');
+        renderAdminProducts();
+        renderAdminCombos();
+        renderAdminOrdersAndAudit();
+      } else {
+        loginView.classList.remove('hidden');
+        dashView.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        updateAdminLockoutUI();
+      }
+    }
+
+    function fillAdminDemo() {
+      document.getElementById('admin-email-input').value = DEMO_ADMIN_EMAIL;
+      document.getElementById('admin-pass-input').value = DEMO_PASS_RAW;
+    }
+
+    function updateAdminLockoutUI() {
+      const st = loadJSON(STORAGE_KEYS.ADMIN_LOCKOUT, { fails: 0, lockedUntil: 0 });
+      const banner = document.getElementById('admin-lockout-banner');
+      const btn = document.getElementById('admin-login-submit');
+      if (st.lockedUntil > Date.now()) {
+        const secs = Math.ceil((st.lockedUntil - Date.now()) / 1000);
+        banner.textContent = `Acesso bloqueado por força bruta. Aguarde ${secs}s.`;
+        banner.classList.remove('hidden');
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        banner.classList.add('hidden');
+        btn.disabled = false;
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const st = loadJSON(STORAGE_KEYS.ADMIN_LOCKOUT, { fails: 0, lockedUntil: 0 });
+      if (st.lockedUntil > Date.now()) {
+        updateAdminLockoutUI();
+        return;
+      }
+
+      const email = sanitizeText(document.getElementById('admin-email-input').value, 80).toLowerCase();
+      const pass = document.getElementById('admin-pass-input').value;
+      await ensureDemoUsers();
+      const users = loadJSON(STORAGE_KEYS.USERS, []);
+      const hash = await sha256Hex(`${email}:${pass}`);
+      const ok = users.some(u => u.email === email && u.role === 'admin' && u.passwordHash === hash);
+
+      if (!ok) {
+        const nextFails = (st.fails || 0) + 1;
+        if (nextFails >= 3) {
+          saveJSON(STORAGE_KEYS.ADMIN_LOCKOUT, { fails: 0, lockedUntil: Date.now() + 60000 });
+          recordAudit('ADMIN_LOCKOUT', `3 falhas no admin (${email}): bloqueio de 60s.`);
+          updateAdminLockoutUI();
+          showToast('3 falhas! Admin bloqueado por 60 segundos.', 'error');
+        } else {
+          saveJSON(STORAGE_KEYS.ADMIN_LOCKOUT, { fails: nextFails, lockedUntil: 0 });
+          showToast(`Credenciais admin inválidas (${nextFails}/3).`, 'error');
+        }
+        return;
+      }
+
+      saveJSON(STORAGE_KEYS.ADMIN_LOCKOUT, { fails: 0, lockedUntil: 0 });
+      isAdminAuthenticated = true;
+      recordAudit('ADMIN_OK', `Painel Admin autenticado (${email}).`);
+      syncAdminView();
+      showToast('Acesso administrativo liberado!');
+    }
+
+    function logoutAdmin() {
+      isAdminAuthenticated = false;
+      syncAdminView();
+      showToast('Sessão administrativa encerrada.');
+    }
+
+    function switchAdminTab(tab) {
+      ['lanches', 'combos', 'pedidos', 'stack'].forEach(t => {
+        document.getElementById(`admin-panel-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        const active = btn.dataset.adminTab === tab;
+        btn.className = active
+          ? 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-brand-amber to-brand-orange text-brand-dark transition'
+          : 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-brand-card border border-brand-border text-brand-muted hover:text-white transition';
+      });
+    }
+
+    function handleAdminAddProduct(e) {
+      e.preventDefault();
+      const name = sanitizeText(document.getElementById('adm-prod-name').value, 60);
+      const category = sanitizeText(document.getElementById('adm-prod-cat').value, 40);
+      const price = Number(document.getElementById('adm-prod-price').value);
+      const badge = sanitizeText(document.getElementById('adm-prod-badge').value, 25);
+      const description = sanitizeText(document.getElementById('adm-prod-desc').value, 220);
+
+      if (!name || isNaN(price) || price <= 0) {
+        showToast('Informe nome válido e preço maior que zero.', 'error');
+        return;
+      }
+
+      products.unshift({ id: 'p-' + Date.now(), name, category, price, badge, description });
+      saveJSON(STORAGE_KEYS.PRODUCTS, products);
+      e.target.reset();
+      renderAdminProducts();
+      renderMenu();
+      recordAudit('ADMIN_ADD_ITEM', `Novo lanche adicionado: ${name} (${formatBRL(price)}).`);
+      showToast(`"${name}" adicionado ao cardápio!`);
+    }
+
+    function deleteProduct(id) {
+      const target = products.find(p => p.id === id);
+      products = products.filter(p => p.id !== id);
+      saveJSON(STORAGE_KEYS.PRODUCTS, products);
+      renderAdminProducts();
+      renderMenu();
+      if (target) recordAudit('ADMIN_DEL_ITEM', `Lanche removido: ${target.name}.`);
+      showToast('Lanche removido do cardápio.');
+    }
+
+    function renderAdminProducts() {
+      document.getElementById('adm-products-count').textContent = `${products.length} itens`;
+      document.getElementById('adm-products-list').innerHTML = products.map(p => `
+        <div class="p-3.5 rounded-2xl bg-brand-dark border border-brand-border flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <strong class="text-sm text-white truncate">${escapeHTML(p.name)}</strong>
+              ${p.badge ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-brand-amber/20 text-brand-amber font-bold">${escapeHTML(p.badge)}</span>` : ''}
+            </div>
+            <span class="text-xs text-brand-muted">${escapeHTML(p.category)} • <strong class="text-brand-amber">${formatBRL(p.price)}</strong></span>
+          </div>
+          <button type="button" onclick="deleteProduct('${escapeHTML(p.id)}')" class="p-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/30 text-rose-300 shrink-0" aria-label="Excluir lanche">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function handleAdminAddCombo(e) {
+      e.preventDefault();
+      const title = sanitizeText(document.getElementById('adm-combo-title').value, 60);
+      const items = sanitizeText(document.getElementById('adm-combo-items').value, 200);
+      const originalPrice = Number(document.getElementById('adm-combo-orig').value);
+      const promoPrice = Number(document.getElementById('adm-combo-promo').value);
+      const badge = sanitizeText(document.getElementById('adm-combo-badge').value, 25);
+
+      if (!title || !items || isNaN(originalPrice) || isNaN(promoPrice) || promoPrice <= 0 || originalPrice <= promoPrice) {
+        showToast('O preço original deve ser maior que o preço promocional.', 'error');
+        return;
+      }
+
+      combos.unshift({ id: 'c-' + Date.now(), title, items, originalPrice, promoPrice, badge });
+      saveJSON(STORAGE_KEYS.COMBOS, combos);
+      e.target.reset();
+      renderAdminCombos();
+      renderCombos();
+      recordAudit('ADMIN_ADD_COMBO', `Combo criado: ${title} (${formatBRL(promoPrice)}).`);
+      showToast(`Combo "${title}" publicado!`);
+    }
+
+    function deleteCombo(id) {
+      const target = combos.find(c => c.id === id);
+      combos = combos.filter(c => c.id !== id);
+      saveJSON(STORAGE_KEYS.COMBOS, combos);
+      renderAdminCombos();
+      renderCombos();
+      if (target) recordAudit('ADMIN_DEL_COMBO', `Combo removido: ${target.title}.`);
+      showToast('Promoção/Combo removido.');
+    }
+
+    function renderAdminCombos() {
+      document.getElementById('adm-combos-count').textContent = `${combos.length} combos`;
+      document.getElementById('adm-combos-list').innerHTML = combos.map(c => `
+        <div class="p-3.5 rounded-2xl bg-brand-dark border border-brand-border flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <strong class="block text-sm text-white truncate">${escapeHTML(c.title)}</strong>
+            <span class="block text-xs text-brand-muted truncate">${escapeHTML(c.items)}</span>
+            <span class="text-xs text-zinc-500 line-through">${formatBRL(c.originalPrice)}</span>
+            <span class="text-xs font-bold text-brand-amber ml-1">${formatBRL(c.promoPrice)}</span>
+          </div>
+          <button type="button" onclick="deleteCombo('${escapeHTML(c.id)}')" class="p-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/30 text-rose-300 shrink-0" aria-label="Excluir combo">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderAdminOrdersAndAudit() {
+      const oEl = document.getElementById('adm-orders-list');
+      oEl.innerHTML = orders.length
+        ? orders.map(o => `
+            <div class="p-3.5 rounded-2xl bg-brand-dark border border-brand-border text-xs space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-brand-amber">${escapeHTML(o.token)}</span>
+                <span class="text-emerald-400 font-bold">${escapeHTML(o.status)}</span>
+              </div>
+              <div class="text-white font-semibold">${escapeHTML(o.name)} • ${formatBRL(o.total)}</div>
+              <div class="text-brand-muted">${escapeHTML(o.createdAt)} • ${escapeHTML(o.payment)}</div>
+            </div>
+          `).join('')
+        : `<p class="text-xs text-brand-muted">Nenhum pedido registrado ainda.</p>`;
+
+      const aEl = document.getElementById('adm-audit-list');
+      aEl.innerHTML = auditLogs.length
+        ? auditLogs.map(l => `
+            <div class="p-2.5 rounded-xl bg-brand-dark border border-brand-border text-[11px] flex items-start justify-between gap-2">
+              <div><strong class="text-brand-amber font-mono">${escapeHTML(l.type)}</strong> — <span class="text-brand-cream">${escapeHTML(l.message)}</span></div>
+              <span class="text-zinc-500 font-mono shrink-0">${escapeHTML(l.time)}</span>
+            </div>
+          `).join('')
+        : `<p class="text-xs text-brand-muted">Sem eventos de auditoria ainda.</p>`;
+    }
+
+    function clearAuditLogs() {
+      auditLogs = [];
+      saveJSON(STORAGE_KEYS.AUDIT, auditLogs);
+      renderAdminOrdersAndAudit();
+      showToast('Logs limpos.');
+    }
+
+    // ---------------------------------------------------------------------
+    // UTILITÁRIOS DE UI
+    // ---------------------------------------------------------------------
+    function toggleMobileMenu() {
+      document.getElementById('mobile-menu').classList.toggle('hidden');
+    }
+
+    function copyTextFromElement(elId, successMsg) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const text = el.value !== undefined ? el.value : el.textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Selecione e copie manualmente.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ---------------------------------------------------------------------
+    // BOOTSTRAP
+    // ---------------------------------------------------------------------
+    window.addEventListener('hashchange', () => {
+      if (location.hash === '#/admin') openAdminPanel();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      hydrateState();
+      ensureDemoUsers();
+      refreshOrderCaptcha();
+      renderCategoryFilters();
+      renderMenu();
+      renderCombos();
+      updateCartUI();
+      renderReviews();
+
+      // Restaura sessão se já logado
+      try {
+        const raw = sessionStorage.getItem(STORAGE_KEYS.SESSION);
+        if (raw) {
+          currentSession = JSON.parse(raw);
+          applySessionUI();
+          const ov = document.getElementById('auth-overlay');
+          ov.classList.add('hidden');
+          ov.classList.remove('flex');
+        } else {
+          document.body.classList.add('overflow-hidden');
+        }
+      } catch (e) {
+        document.body.classList.add('overflow-hidden');
+      }
+
+      if (location.hash === '#/admin') openAdminPanel();
+
+      setInterval(() => {
+        if (!document.getElementById('auth-overlay').classList.contains('hidden')) updateUserLockoutUI();
+        if (!document.getElementById('admin-overlay').classList.contains('hidden')) updateAdminLockoutUI();
+      }, 1000);
+
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
